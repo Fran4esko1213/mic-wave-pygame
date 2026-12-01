@@ -1,15 +1,42 @@
 from pygame import *   
 import sounddevice as sd 
+import scipy.io.wavfile as wav
 
 # === Налаштування ===
 fs = 44100     # Частота дискретизації (кількість вимірів за секунду)
 chunk = 1024   # Кількість семплів (відліків) за один кадр
 width, height = 800, 400  
 
+recording = None
+is_recording = False
+voice_file = "my_voice.wav"
+minus_track = "MinusDuHast.mp3"
+
 init()
 screen = display.set_mode((width, height))
 display.set_caption("Live Audio (Mic)")
 clock = time.Clock()
+
+font.init()
+font_big = font.SysFont("Arial", 35)
+btn_rect = Rect(425,280, 250, 90)
+rect_colot = "white"
+btn_text = "Запис"
+
+stop_btn = Rect(50,280,250,80)
+stop_color = "orange"
+stop_text_color = "red"
+stop_text = "stop"
+
+
+def stop_all():
+    global is_recording
+    if is_recording:
+        stop_voice_record()
+        is_recording = False
+
+    mixer.music.stop()
+    mixer.stop()
 
 # Початкові дані — масив нулів (ще немає звуку)
 data = [0.0] * chunk
@@ -32,11 +59,44 @@ stream = sd.InputStream(
 )
 stream.start()
 
+def start_voice_record():
+    global recording
+    recording = sd.rec(int(fs * 5), samplerate=fs,channels=1,dtype="int16")
+
+def stop_voice_record():
+    global recording
+    sd.stop()
+    if recording is not None:
+        wav.write(voice_file, fs, recording)
+
+def play_song_and_voice_toghether():
+    mixer.music.load(minus_track)
+    mixer.music.play()
+    voice_sound = mixer.Sound(voice_file)
+    voice_sound.play()
+
 running = True
 while running:
     for e in event.get():
         if e.type == QUIT:
             running = False
+        if e.type == MOUSEBUTTONDOWN:
+            if btn_rect.collidepoint(e.pos):
+                if not is_recording:
+                    rect_colot = "red"
+                    btn_text = "Stop"
+                    is_recording = True
+                    mixer_music.load(minus_track)
+                    mixer_music.play()
+                    start_voice_record()
+                else:
+                    rect_colot = "white"
+                    btn_text = "Record"
+                    is_recording = False
+                    stop_voice_record()
+                    play_song_and_voice_toghether()
+            if stop_btn.collidepoint(e.pos):
+                stop_all
 
     screen.fill((0, 0, 0))
 
@@ -50,6 +110,14 @@ while running:
     # Малюємо лінію по точках, якщо їх більше однієї
     if len(points) > 1:
         draw.lines(screen, (0, 255, 0), False, points, 2)
+
+    draw.rect(screen, rect_colot, btn_rect)
+    text_surface = font_big.render(btn_text,True, "black")
+    screen.blit(text_surface,(btn_rect.x + 50, btn_rect.y + 25))
+
+    draw.rect(screen, stop_color, stop_btn)
+    text_surface = font_big.render(stop_text, True, stop_text_color)
+    screen.blit(text_surface,(stop_btn.x + 50, stop_btn.y + 25))
 
     display.update()
     clock.tick(60)
